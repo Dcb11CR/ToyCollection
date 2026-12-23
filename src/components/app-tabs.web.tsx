@@ -1,32 +1,59 @@
 import {
-  Tabs,
   TabList,
-  TabTrigger,
-  TabSlot,
-  TabTriggerSlotProps,
   TabListProps,
+  Tabs,
+  TabSlot,
+  TabTrigger,
+  TabTriggerSlotProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
-import { Pressable, useColorScheme, View, StyleSheet } from 'react-native';
+import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 
-import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
+import {
+  Colors,
+  Fonts,
+  MaxContentWidth,
+  Spacing,
+} from '@/constants/theme';
 
-import { ExternalLink } from './external-link';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
+/**
+ * Navegación principal de ToyCollection para web.
+ *
+ * Mantiene las mismas secciones y etiquetas que la navegación
+ * de Android: Inicio, Colección y Escanear.
+ */
 export default function AppTabs() {
   return (
     <Tabs>
-      <TabSlot style={{ height: '100%' }} />
+      {/* Contenido de la pantalla seleccionada */}
+      <TabSlot style={styles.tabSlot} />
+
+      {/* Barra de navegación inferior */}
       <TabList asChild>
         <CustomTabList>
-          <TabTrigger name="home" href="/" asChild>
-            <TabButton>Home</TabButton>
+          {/* Pestaña de inicio */}
+          <TabTrigger name="index" asChild>
+            <TabButton symbol={{ ios: 'house.fill', web: 'home' }}>
+              Inicio
+            </TabButton>
           </TabTrigger>
-          <TabTrigger name="explore" href="/explore" asChild>
-            <TabButton>Explore</TabButton>
+
+          {/* Pestaña de colección */}
+          <TabTrigger name="collection" href="/collection" asChild>
+            <TabButton symbol={{ ios: 'car.fill', web: 'directions_car' }}>
+              Colección
+            </TabButton>
+          </TabTrigger>
+
+          {/* Pestaña de escaneo */}
+          <TabTrigger name="scanner" href="/scanner" asChild>
+            <TabButton symbol={{ ios: 'qrcode.viewfinder', web: 'qr_code_scanner' }}>
+              Escanear
+            </TabButton>
           </TabTrigger>
         </CustomTabList>
       </TabList>
@@ -34,15 +61,66 @@ export default function AppTabs() {
   );
 }
 
-type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & Pick<ComponentProps<typeof Pressable>, 'ref'>;
+/**
+ * Propiedades de cada botón de navegación.
+ */
+type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> &
+  Pick<ComponentProps<typeof Pressable>, 'ref'> & {
+    symbol: ComponentProps<typeof SymbolView>['name'];
+  };
 
-export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
+/**
+ * Botón reutilizable para las pestañas.
+ *
+ * Cambia el color del icono y del texto según la selección
+ * y el tema configurado en el dispositivo.
+ */
+export function TabButton({
+  children,
+  isFocused,
+  symbol,
+  ...props
+}: TabButtonProps) {
+  const colorScheme = useColorScheme();
+
+  // Obtiene la paleta correspondiente al tema activo.
+  const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+
+  // El icono utiliza el color de acento cuando está seleccionado.
+  const iconColor = isFocused
+    ? colors.iconAccent
+    : colors.iconSecondary;
+
+  // La etiqueta también cambia según el estado de selección.
+  const labelColor = isFocused
+    ? 'textAccent'
+    : 'textSecondary';
+
   return (
-    <Pressable {...props} style={({ pressed }) => pressed && styles.pressed}>
+    <Pressable
+      {...props}
+      style={({ pressed }) => [
+        styles.tabButton,
+        pressed && styles.pressed,
+      ]}
+    >
       <ThemedView
         type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}>
-        <ThemedText type="small" themeColor={isFocused ? 'text' : 'textSecondary'}>
+        style={styles.tabButtonView}
+      >
+        {/* Icono de la sección */}
+        <SymbolView
+          name={symbol}
+          tintColor={iconColor}
+          size={22}
+        />
+
+        {/* Nombre de la sección con la tipografía Rubik */}
+        <ThemedText
+          type="small"
+          themeColor={labelColor}
+          style={styles.tabLabel}
+        >
           {children}
         </ThemedText>
       </ThemedView>
@@ -50,37 +128,32 @@ export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
   );
 }
 
+/**
+ * Contenedor de la barra de navegación.
+ *
+ * Centra las tres pestañas y limita su anchura máxima
+ * para mantener una presentación ordenada en pantallas grandes.
+ */
 export function CustomTabList(props: TabListProps) {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
-          Expo Starter
-        </ThemedText>
-
         {props.children}
-
-        <ExternalLink href="https://docs.expo.dev" asChild>
-          <Pressable style={styles.externalPressable}>
-            <ThemedText type="link">Docs</ThemedText>
-            <SymbolView
-              tintColor={colors.text}
-              name={{ ios: 'arrow.up.right.square', web: 'link' }}
-              size={12}
-            />
-          </Pressable>
-        </ExternalLink>
       </ThemedView>
     </View>
   );
 }
 
+/**
+ * Estilos de la navegación web.
+ */
 const styles = StyleSheet.create({
+  tabSlot: {
+    height: '100%',
+  },
   tabListContainer: {
     position: 'absolute',
+    bottom: 0,
     width: '100%',
     padding: Spacing.three,
     justifyContent: 'center',
@@ -89,30 +162,31 @@ const styles = StyleSheet.create({
   },
   innerContainer: {
     paddingVertical: Spacing.two,
-    paddingHorizontal: Spacing.five,
+    paddingHorizontal: Spacing.three,
     borderRadius: Spacing.five,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-around',
     flexGrow: 1,
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
   },
-  brandText: {
-    marginRight: 'auto',
+  tabButton: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  tabButtonView: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: Spacing.two,
+    paddingHorizontal: Spacing.three,
+    borderRadius: Spacing.three,
+    gap: Spacing.one,
+  },
+  tabLabel: {
+    fontFamily: Fonts.regular,
   },
   pressed: {
     opacity: 0.7,
-  },
-  tabButtonView: {
-    paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
-  },
-  externalPressable: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: Spacing.one,
-    marginLeft: Spacing.three,
   },
 });
