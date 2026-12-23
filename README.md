@@ -14,11 +14,11 @@ El objetivo es disponer de un inventario práctico, organizado y accesible, sin 
 
 ### Implementadas
 
-- 🟩 Interfaz móvil para Android.
-- 🟩 Navegación entre Inicio, Colección y Escanear.
-- 🟩 Pantalla de Ajustes.
-- 🟩 Tema claro, oscuro y automático.
-- 🟩 Guardado de la preferencia del tema seleccionado.
+<span style="color: #2ECC71;">✔</span> Interfaz móvil para Android.
+<span style="color: #2ECC71;">✔</span> Navegación entre Inicio, Colección y Escanear.
+<span style="color: #2ECC71;">✔</span> Pantalla de Ajustes.
+<span style="color: #2ECC71;">✔</span> Tema claro, oscuro y automático.
+<span style="color: #2ECC71;">✔</span> Guardado de la preferencia del tema seleccionado.
 
 ### Pendientes de implementación
 
