@@ -7,15 +7,14 @@ import {
   StyleSheet,
   Text,
   View,
-  useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import {
-  Colors,
   Fonts,
   Spacing,
 } from '@/constants/theme';
+import { useAppTheme } from '@/contexts/theme-context';
 
 /**
  * Pantalla principal de ToyCollection.
@@ -26,11 +25,8 @@ import {
 export default function HomeScreen() {
   const router = useRouter();
 
-  // Detecta si el dispositivo utiliza el tema claro u oscuro.
-  const colorScheme = useColorScheme();
-
-  // Obtiene los colores correspondientes al tema activo.
-  const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  // Obtiene los colores del tema seleccionado en Ajustes.
+  const { colors } = useAppTheme();
 
   return (
     <SafeAreaView
@@ -231,7 +227,7 @@ type StatisticCardProps = {
   icon: ComponentProps<typeof SymbolView>['name'];
   value: string;
   label: string;
-  colors: typeof Colors.light | typeof Colors.dark;
+  colors: ReturnType<typeof useAppTheme>['colors'];
 };
 
 /**

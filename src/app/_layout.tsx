@@ -1,24 +1,27 @@
 import { useFonts } from 'expo-font';
 import {
-    DarkTheme,
-    DefaultTheme,
-    Stack,
-    ThemeProvider,
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider as NavigationThemeProvider,
+  Stack,
 } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 
 import { AutourOne_400Regular } from '@expo-google-fonts/autour-one';
 
 import {
-    Rubik_400Regular,
-    Rubik_500Medium,
-    Rubik_600SemiBold,
-    Rubik_700Bold,
+  Rubik_400Regular,
+  Rubik_500Medium,
+  Rubik_600SemiBold,
+  Rubik_700Bold,
 } from '@expo-google-fonts/rubik';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
+import {
+  ThemeProvider as AppThemeProvider,
+  useAppTheme,
+} from '@/contexts/theme-context';
 
 /**
  * Configuración principal de navegación de ToyCollection.
@@ -27,9 +30,9 @@ import { AnimatedSplashOverlay } from '@/components/animated-icon';
  * acceder tanto a las pestañas principales como a las
  * pantallas secundarias, como Ajustes.
  */
-export default function RootLayout() {
-  // Detecta si el dispositivo utiliza el tema claro u oscuro.
-  const colorScheme = useColorScheme();
+function RootLayoutContent() {
+  // Obtiene el tema seleccionado y su variante correspondiente.
+  const { resolvedTheme } = useAppTheme();
 
   // Carga las tipografías utilizadas en toda la aplicación.
   const [fontsLoaded] = useFonts({
@@ -53,20 +56,28 @@ export default function RootLayout() {
   }
 
   return (
-    <ThemeProvider
-      value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}
+    <NavigationThemeProvider
+      value={resolvedTheme === 'dark' ? DarkTheme : DefaultTheme}
     >
       {/* Navegación general de la aplicación */}
       <Stack screenOptions={{ headerShown: false }}>
         {/* Grupo que contiene las tres pestañas principales */}
         <Stack.Screen name="(tabs)" />
-
-        {/* Pantalla secundaria de Ajustes */}
-        <Stack.Screen name="settings" />
       </Stack>
 
       {/* Animación de entrada de la aplicación */}
       <AnimatedSplashOverlay />
-    </ThemeProvider>
+    </NavigationThemeProvider>
+  );
+}
+
+/**
+ * Proveedor global del tema de la aplicación.
+ */
+export default function RootLayout() {
+  return (
+    <AppThemeProvider>
+      <RootLayoutContent />
+    </AppThemeProvider>
   );
 }

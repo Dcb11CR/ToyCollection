@@ -1,31 +1,34 @@
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import {
+  Image,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
-  useColorScheme,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Colors, Spacing } from '@/constants/theme';
+import { Fonts, Spacing } from '@/constants/theme';
+import { useAppTheme } from '@/contexts/theme-context';
 
 /**
- * Pantalla de escaneo de ToyCollection.
+ * Pantalla de escaneo de Coleccionador de Carros.
  *
- * Será el punto de entrada para verificar códigos de barras
- * y agregar nuevos carros a la colección.
+ * Presenta las dos modalidades disponibles:
+ * - Verificar si un modelo ya pertenece a la colección.
+ * - Agregar un carro nuevo al inventario.
+ *
+ * La cámara y las funciones de escaneo se implementarán
+ * posteriormente.
  */
 export default function ScannerScreen() {
   // Permite navegar hacia la pantalla de Ajustes.
   const router = useRouter();
 
-  // Detecta el tema configurado en el dispositivo.
-  const colorScheme = useColorScheme();
-
-  // Obtiene los colores correspondientes al tema.
-  const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  // Obtiene los colores del tema seleccionado en Ajustes.
+  const { colors } = useAppTheme();
 
   return (
     <SafeAreaView
@@ -34,19 +37,44 @@ export default function ScannerScreen() {
         { backgroundColor: colors.background },
       ]}
     >
-      <View style={styles.container}>
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.container}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Encabezado de la pantalla */}
         <View style={styles.header}>
+
+          {/* Marca y acceso a Ajustes */}
           <View style={styles.headerTop}>
-            <Text style={[styles.eyebrow, { color: colors.textSecondary }]}>
-              IDENTIFICACIÓN DE MODELOS
-            </Text>
+            <View style={styles.brand}>
+              <Text
+                style={[
+                  styles.brandTitle,
+                  { color: colors.text },
+                ]}
+              >
+                Coleccionador de Carros
+              </Text>
+
+              <Text
+                style={[
+                  styles.brandSubtitle,
+                  { color: colors.textAccent },
+                ]}
+              >
+                IDENTIFICACIÓN DE MODELOS
+              </Text>
+            </View>
 
             {/* Acceso directo a la pantalla de Ajustes */}
             <Pressable
               onPress={() => router.push('/settings')}
               style={({ pressed }) => [
                 styles.settingsButton,
+                {
+                  backgroundColor: colors.backgroundElement,
+                },
                 pressed && styles.pressed,
               ]}
               accessibilityRole="button"
@@ -64,32 +92,213 @@ export default function ScannerScreen() {
             </Pressable>
           </View>
 
-          <Text style={[styles.title, { color: colors.text }]}>
-            Escanear
-          </Text>
+          {/* Título y descripción */}
+          <View style={styles.heading}>
+            <Text
+              style={[
+                styles.title,
+                { color: colors.text },
+              ]}
+            >
+              Escanear
+            </Text>
 
-          <Text style={[styles.subtitle, { color: colors.textSecondary }]}>
-            Escanea el código de barras de un carro para consultar o agregar
-            modelos a tu colección.
-          </Text>
+            <Text
+              style={[
+                styles.subtitle,
+                { color: colors.textSecondary },
+              ]}
+            >
+              Selecciona qué deseas hacer con el código de barras
+              de un carro.
+            </Text>
+          </View>
         </View>
 
-        {/* Espacio reservado para la futura cámara */}
-        <View
-          style={[
-            styles.scannerCard,
-            { backgroundColor: colors.backgroundElement },
-          ]}
-        >
-          <Text style={[styles.cardTitle, { color: colors.text }]}>
-            Lector de códigos de barras
-          </Text>
+        {/* Opciones de escaneo */}
+        <View style={styles.options}>
 
-          <Text style={[styles.cardDescription, { color: colors.textSecondary }]}>
-            Próximamente podrás utilizar la cámara para identificar tus carros.
-          </Text>
+          {/* Modalidad para verificar un modelo */}
+          <View
+            style={[
+              styles.optionCard,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.iconSecondary,
+              },
+            ]}
+          >
+            <View style={styles.optionContent}>
+
+              {/* Identificador de la modalidad */}
+              <View style={styles.optionHeading}>
+                <SymbolView
+                  name={{
+                    ios: 'viewfinder',
+                    android: 'qr_code_scanner',
+                    web: 'qr_code_scanner',
+                  }}
+                  tintColor={colors.iconAccent}
+                  size={32}
+                />
+
+                <View
+                  style={[
+                    styles.verticalDivider,
+                    { backgroundColor: colors.iconSecondary },
+                  ]}
+                />
+
+                <Text
+                  style={[
+                    styles.optionTitle,
+                    { color: colors.textAccent },
+                  ]}
+                >
+                  Verificar
+                </Text>
+              </View>
+
+              {/* Descripción de la modalidad */}
+              <Text
+                style={[
+                  styles.question,
+                  { color: colors.text },
+                ]}
+              >
+                ¿Ya tengo este carro?
+              </Text>
+
+              <Text
+                style={[
+                  styles.optionDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Escanea el código para comprobar si el modelo ya
+                está registrado en tu colección.
+              </Text>
+
+              {/* Indicador de consulta */}
+              <View
+                style={[
+                  styles.actionLabel,
+                  { borderColor: colors.iconAccent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.actionLabelText,
+                    { color: colors.textAccent },
+                  ]}
+                >
+                  Solo consulta
+                </Text>
+              </View>
+            </View>
+
+            {/* Ilustración de la modalidad Verificar */}
+            <View style={styles.illustration}>
+              <Image
+                source={require('../../../assets/images/verificar.png')}
+                style={styles.carImage}
+                resizeMode="contain"
+                accessibilityLabel="Automóvil deportivo para verificar"
+              />
+            </View>
+          </View>
+
+          {/* Modalidad para agregar un carro */}
+          <View
+            style={[
+              styles.optionCard,
+              {
+                backgroundColor: colors.backgroundElement,
+                borderColor: colors.iconSecondary,
+              },
+            ]}
+          >
+            <View style={styles.optionContent}>
+
+              {/* Identificador de la modalidad */}
+              <View style={styles.optionHeading}>
+                <SymbolView
+                  name={{
+                    ios: 'car.fill',
+                    android: 'directions_car',
+                    web: 'directions_car',
+                  }}
+                  tintColor={colors.iconAccent}
+                  size={32}
+                />
+
+                <View
+                  style={[
+                    styles.verticalDivider,
+                    { backgroundColor: colors.iconSecondary },
+                  ]}
+                />
+
+                <Text
+                  style={[
+                    styles.optionTitle,
+                    { color: colors.textAccent },
+                  ]}
+                >
+                  Agregar a mi colección
+                </Text>
+              </View>
+
+              {/* Descripción de la modalidad */}
+              <Text
+                style={[
+                  styles.question,
+                  { color: colors.text },
+                ]}
+              >
+                ¡Nuevo carro!
+              </Text>
+
+              <Text
+                style={[
+                  styles.optionDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Escanea el código del carro que acabas de comprar
+                para incorporarlo a tu inventario.
+              </Text>
+
+              {/* Indicador de registro */}
+              <View
+                style={[
+                  styles.actionLabel,
+                  { borderColor: colors.iconAccent },
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.actionLabelText,
+                    { color: colors.textAccent },
+                  ]}
+                >
+                  Registrar el carro
+                </Text>
+              </View>
+            </View>
+
+            {/* Ilustración de la modalidad Agregar */}
+            <View style={styles.illustration}>
+              <Image
+                source={require('../../../assets/images/agregar.png')}
+                style={styles.carImage}
+                resizeMode="contain"
+                accessibilityLabel="Automóvil deportivo con banderas de carreras"
+              />
+            </View>
+          </View>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
@@ -101,18 +310,37 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
   },
-  container: {
+  scrollView: {
     flex: 1,
+  },
+  container: {
     paddingHorizontal: Spacing.four,
-    paddingTop: Spacing.five,
+    paddingTop: Spacing.three,
+    paddingBottom: Spacing.four,
+    gap: Spacing.three,
   },
   header: {
-    gap: Spacing.two,
+    gap: Spacing.three,
   },
   headerTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+  },
+  brand: {
+    flex: 1,
+    alignItems: 'center',
+    gap: Spacing.half,
+  },
+  brandTitle: {
+    fontFamily: Fonts.display,
+    fontSize: 19,
+    textAlign: 'center',
+  },
+  brandSubtitle: {
+    fontFamily: Fonts.bold,
+    fontSize: 10,
+    letterSpacing: 2,
   },
   settingsButton: {
     width: 48,
@@ -124,31 +352,79 @@ const styles = StyleSheet.create({
   pressed: {
     opacity: 0.7,
   },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '700',
-    letterSpacing: 1.5,
+  heading: {
+    gap: Spacing.two,
   },
   title: {
-    fontSize: 32,
-    fontWeight: '700',
+    fontFamily: Fonts.display,
+    fontSize: 34,
   },
   subtitle: {
+    fontFamily: Fonts.regular,
     fontSize: 16,
     lineHeight: 24,
   },
-  scannerCard: {
-    marginTop: Spacing.five,
-    padding: Spacing.four,
-    borderRadius: 16,
+  options: {
+    gap: Spacing.three,
+  },
+  optionCard: {
+    minHeight: 250,
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: Spacing.three,
     gap: Spacing.two,
   },
-  cardTitle: {
-    fontSize: 19,
-    fontWeight: '600',
+  optionContent: {
+    flex: 1,
+    minWidth: 0,
+    gap: Spacing.two,
   },
-  cardDescription: {
+  optionHeading: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+  },
+  verticalDivider: {
+    width: 1,
+    height: 42,
+  },
+  optionTitle: {
+    flex: 1,
+    flexShrink: 1,
+    fontFamily: Fonts.bold,
+    fontSize: 17,
+  },
+  question: {
+    fontFamily: Fonts.bold,
+    fontSize: 18,
+  },
+  optionDescription: {
+    fontFamily: Fonts.regular,
     fontSize: 14,
-    lineHeight: 22,
+    lineHeight: 20,
+  },
+  actionLabel: {
+    alignSelf: 'flex-start',
+    borderWidth: 1.5,
+    borderRadius: 22,
+    paddingHorizontal: Spacing.three,
+    paddingVertical: Spacing.one,
+  },
+  actionLabelText: {
+    fontFamily: Fonts.semiBold,
+    fontSize: 14,
+  },
+  illustration: {
+    width: 125,
+    height: 125,
+    flexShrink: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  carImage: {
+    width: '100%',
+    height: '100%',
   },
 });

@@ -10,18 +10,15 @@ import type { ComponentProps } from 'react';
 import {
   Pressable,
   StyleSheet,
+  Text,
   View,
-  useColorScheme,
 } from 'react-native';
 
 import {
-  Colors,
   Fonts,
   Spacing,
 } from '@/constants/theme';
-
-import { ThemedText } from './themed-text';
-import { ThemedView } from './themed-view';
+import { useAppTheme } from '@/contexts/theme-context';
 
 /**
  * Navegación principal de ToyCollection para Android.
@@ -30,16 +27,25 @@ import { ThemedView } from './themed-view';
  * únicamente las tres secciones principales en la barra.
  */
 export default function AppTabs() {
+  const { colors } = useAppTheme();
+
   return (
     <Tabs>
       {/* Contenido de la pantalla seleccionada */}
       <TabSlot style={styles.tabSlot} />
 
       {/* Barra inferior visible con las tres secciones principales */}
-      <View style={styles.tabListContainer}>
-        <ThemedView
-          type="backgroundElement"
-          style={styles.innerContainer}
+      <View
+        style={[
+          styles.tabListContainer,
+          { backgroundColor: colors.background },
+        ]}
+      >
+        <View
+          style={[
+            styles.innerContainer,
+            { backgroundColor: colors.backgroundElement },
+          ]}
         >
           {/* Botón de inicio */}
           <TabTrigger name="index" asChild>
@@ -79,7 +85,7 @@ export default function AppTabs() {
               Escanear
             </TabButton>
           </TabTrigger>
-        </ThemedView>
+        </View>
       </View>
 
       {/* Registro de rutas sin mostrar botones adicionales */}
@@ -104,7 +110,7 @@ type TabButtonProps = Omit<TabTriggerSlotProps, 'ref'> & {
  * Botón reutilizable para las pestañas.
  *
  * Cambia los colores del icono, el texto y el fondo
- * dependiendo de la sección seleccionada.
+ * dependiendo de la sección seleccionada y del tema activo.
  */
 function TabButton({
   children,
@@ -112,11 +118,8 @@ function TabButton({
   symbol,
   ...props
 }: TabButtonProps) {
-  // Detecta el tema configurado en el dispositivo.
-  const colorScheme = useColorScheme();
-
-  // Obtiene los colores correspondientes al tema.
-  const colors = Colors[colorScheme === 'dark' ? 'dark' : 'light'];
+  // Obtiene los colores del tema seleccionado en Ajustes.
+  const { colors } = useAppTheme();
 
   // Aplica el color de acento al icono seleccionado.
   const iconColor = isFocused
@@ -125,8 +128,8 @@ function TabButton({
 
   // Aplica el color correspondiente al texto.
   const labelColor = isFocused
-    ? 'textAccent'
-    : 'textSecondary';
+    ? colors.textAccent
+    : colors.textSecondary;
 
   return (
     <Pressable
@@ -136,9 +139,15 @@ function TabButton({
         pressed && styles.pressed,
       ]}
     >
-      <ThemedView
-        type={isFocused ? 'backgroundSelected' : 'backgroundElement'}
-        style={styles.tabButtonView}
+      <View
+        style={[
+          styles.tabButtonView,
+          {
+            backgroundColor: isFocused
+              ? colors.backgroundSelected
+              : colors.backgroundElement,
+          },
+        ]}
       >
         {/* Icono de la sección */}
         <SymbolView
@@ -148,14 +157,15 @@ function TabButton({
         />
 
         {/* Etiqueta de la pestaña */}
-        <ThemedText
-          type="small"
-          themeColor={labelColor}
-          style={styles.tabLabel}
+        <Text
+          style={[
+            styles.tabLabel,
+            { color: labelColor },
+          ]}
         >
           {children}
-        </ThemedText>
-      </ThemedView>
+        </Text>
+      </View>
     </Pressable>
   );
 }
