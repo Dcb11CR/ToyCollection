@@ -1,5 +1,6 @@
 {
   "expo": {
+    // Nombre y configuración general de la aplicación.
     "name": "Coleccionador de Carros",
     "slug": "toycollection",
     "version": "1.0.0",
@@ -7,20 +8,18 @@
     "icon": "./assets/images/icon.png",
     "scheme": "toycollection",
     "userInterfaceStyle": "automatic",
-    "ios": {
-      "icon": "./assets/expo.icon"
-    },
+    "platforms": ["android"],
+
+    // Configuración exclusiva para Android.
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#111111",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
-    "web": {
-      "output": "server",
-      "favicon": "./assets/images/favicon.png"
-    },
+
+    // Extensiones y módulos utilizados por la aplicación.
     "plugins": [
       "expo-router",
       [
@@ -31,8 +30,26 @@
           "imageWidth": 76
         }
       ],
-      "expo-font"
+      "expo-font",
+      "expo-sqlite",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Permitir que Coleccionador de Carros utilice la cámara para escanear códigos de barras y fotografiar vehículos.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Permitir que Coleccionador de Carros acceda a tus fotografías para seleccionar imágenes de vehículos.",
+          "cameraPermission": "Permitir que Coleccionador de Carros utilice la cámara para fotografiar vehículos.",
+          "microphonePermission": false
+        }
+      ]
     ],
+
+    // Funcionalidades experimentales de Expo.
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true

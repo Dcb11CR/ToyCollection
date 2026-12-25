@@ -1,3 +1,4 @@
+import { useMemo } from 'react';
 import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
@@ -15,6 +16,7 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppTheme } from '@/contexts/theme-context';
+import { useCars } from '@/hooks/useCars';
 
 /**
  * Pantalla principal de ToyCollection.
@@ -27,6 +29,39 @@ export default function HomeScreen() {
 
   // Obtiene los colores del tema seleccionado en Ajustes.
   const { colors } = useAppTheme();
+
+  // Obtiene los modelos registrados en SQLite.
+  const { cars, isLoading } = useCars();
+
+  // #region Estadísticas de la colección
+
+  // Calcula la cantidad total de unidades registradas.
+  const totalCars = useMemo(
+    () => cars.reduce((total, car) => total + car.quantity, 0),
+    [cars]
+  );
+
+  // Calcula la cantidad de modelos diferentes.
+  const totalModels = cars.length;
+
+  // Calcula la cantidad de marcas presentes en la colección.
+  const totalBrands = useMemo(
+    () => new Set(cars.map((car) => car.brandId)).size,
+    [cars]
+  );
+
+  // Obtiene el modelo agregado más recientemente.
+  const lastAddedCar = useMemo(
+    () =>
+      [...cars].sort(
+        (a, b) =>
+          new Date(b.createdAt).getTime() -
+          new Date(a.createdAt).getTime()
+      )[0] ?? null,
+    [cars]
+  );
+
+  // #endregion
 
   return (
     <SafeAreaView
@@ -99,7 +134,7 @@ export default function HomeScreen() {
               android: 'directions_car',
               web: 'directions_car',
             }}
-            value="0"
+            value={isLoading ? '—' : String(totalCars)}
             label="Carros"
             colors={colors}
           />
@@ -110,8 +145,8 @@ export default function HomeScreen() {
               android: 'layers',
               web: 'layers',
             }}
-            value="0"
-            label="Series"
+            value={isLoading ? '—' : String(totalModels)}
+            label="Modelos"
             colors={colors}
           />
 
@@ -121,99 +156,152 @@ export default function HomeScreen() {
               android: 'sell',
               web: 'sell',
             }}
-            value="0"
+            value={isLoading ? '—' : String(totalBrands)}
             label="Marcas"
             colors={colors}
           />
         </View>
 
-        {/* Estado inicial de la colección */}
-        <View
-          style={[
-            styles.emptyCard,
-            { backgroundColor: colors.backgroundElement },
-          ]}
-        >
-          {/* Decoración de bandera a cuadros */}
-          <View style={styles.checkeredDecoration}>
-            {Array.from({ length: 4 }, (_, row) => (
-              <View key={row} style={styles.checkeredRow}>
-                {Array.from({ length: 4 }, (_, column) => (
-                  <View
-                    key={column}
-                    style={[
-                      styles.checkeredSquare,
-                      (row + column) % 2 === 0
-                        ? { backgroundColor: colors.textSecondary }
-                        : { backgroundColor: 'transparent' },
-                    ]}
-                  />
-                ))}
-              </View>
-            ))}
-          </View>
-
-          {/* Línea decorativa naranja */}
+        {/* Estado de la colección */}
+        {!isLoading && cars.length === 0 && (
           <View
             style={[
-              styles.orangeDecoration,
-              { backgroundColor: colors.textAccent },
+              styles.emptyCard,
+              { backgroundColor: colors.backgroundElement },
             ]}
-          />
+          >
+            {/* Decoración de bandera a cuadros */}
+            <View style={styles.checkeredDecoration}>
+              {Array.from({ length: 4 }, (_, row) => (
+                <View key={row} style={styles.checkeredRow}>
+                  {Array.from({ length: 4 }, (_, column) => (
+                    <View
+                      key={column}
+                      style={[
+                        styles.checkeredSquare,
+                        (row + column) % 2 === 0
+                          ? { backgroundColor: colors.textSecondary }
+                          : { backgroundColor: 'transparent' },
+                      ]}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
 
-          {/* Icono y detalles del automóvil */}
-          <View style={styles.emptyIconContainer}>
-            <View style={styles.speedLines}>
-              <View
-                style={[
-                  styles.speedLine,
-                  { backgroundColor: colors.textAccent },
-                ]}
-              />
-              <View
-                style={[
-                  styles.speedLine,
-                  styles.secondSpeedLine,
-                  { backgroundColor: colors.textAccent },
-                ]}
+            {/* Línea decorativa naranja */}
+            <View
+              style={[
+                styles.orangeDecoration,
+                { backgroundColor: colors.textAccent },
+              ]}
+            />
+
+            {/* Icono y detalles del automóvil */}
+            <View style={styles.emptyIconContainer}>
+              <View style={styles.speedLines}>
+                <View
+                  style={[
+                    styles.speedLine,
+                    { backgroundColor: colors.textAccent },
+                  ]}
+                />
+                <View
+                  style={[
+                    styles.speedLine,
+                    styles.secondSpeedLine,
+                    { backgroundColor: colors.textAccent },
+                  ]}
+                />
+              </View>
+
+              <SymbolView
+                name={{
+                  ios: 'car.side',
+                  android: 'directions_car',
+                  web: 'directions_car',
+                }}
+                tintColor={colors.text}
+                size={76}
               />
             </View>
 
-            <SymbolView
-              name={{
-                ios: 'car.side',
-                android: 'directions_car',
-                web: 'directions_car',
-              }}
-              tintColor={colors.text}
-              size={76}
+            {/* Separador vertical */}
+            <View
+              style={[
+                styles.emptyDivider,
+                { backgroundColor: colors.textAccent },
+              ]}
             />
-          </View>
 
-          {/* Separador vertical */}
+            {/* Información de la colección vacía */}
+            <View style={styles.emptyTextContainer}>
+              <Text style={[styles.emptyTitle, { color: colors.text }]}>
+                Tu colección está vacía
+              </Text>
+
+              <Text
+                style={[
+                  styles.emptyDescription,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Comienza agregando tu primer carro.
+              </Text>
+            </View>
+          </View>
+        )}
+
+        {/* Último modelo agregado */}
+        {!isLoading && lastAddedCar && (
           <View
             style={[
-              styles.emptyDivider,
-              { backgroundColor: colors.textAccent },
+              styles.lastAddedCard,
+              { backgroundColor: colors.backgroundElement },
             ]}
-          />
+          >
+            <View style={styles.lastAddedIcon}>
+              <SymbolView
+                name={{
+                  ios: 'clock.fill',
+                  android: 'schedule',
+                  web: 'schedule',
+                }}
+                tintColor={colors.textAccent}
+                size={27}
+              />
+            </View>
 
-          {/* Información de la colección vacía */}
-          <View style={styles.emptyTextContainer}>
-            <Text style={[styles.emptyTitle, { color: colors.text }]}>
-              Tu colección está vacía
-            </Text>
+            <View style={styles.lastAddedTextContainer}>
+              <Text
+                style={[
+                  styles.lastAddedLabel,
+                  { color: colors.textSecondary },
+                ]}
+              >
+                Último modelo agregado
+              </Text>
 
-            <Text
-              style={[
-                styles.emptyDescription,
-                { color: colors.textSecondary },
-              ]}
-            >
-              Comienza agregando tu primer carro.
-            </Text>
+              <Text
+                style={[styles.lastAddedName, { color: colors.text }]}
+                numberOfLines={2}
+              >
+                {lastAddedCar.name}
+              </Text>
+
+              {lastAddedCar.year !== null && (
+                <Text
+                  style={[
+                    styles.lastAddedYear,
+                    { color: colors.textSecondary },
+                  ]}
+                >
+                  Año {lastAddedCar.year}
+                </Text>
+              )}
+            </View>
           </View>
-        </View>
+        )}
 
       </View>
     </SafeAreaView>
@@ -428,5 +516,37 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 14,
     lineHeight: 21,
+  },
+  lastAddedCard: {
+    minHeight: 145,
+    borderRadius: 20,
+    padding: Spacing.three,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.three,
+  },
+  lastAddedIcon: {
+    width: 58,
+    height: 58,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  lastAddedTextContainer: {
+    flex: 1,
+    gap: Spacing.one,
+  },
+  lastAddedLabel: {
+    fontFamily: Fonts.medium,
+    fontSize: 13,
+  },
+  lastAddedName: {
+    fontFamily: Fonts.bold,
+    fontSize: 19,
+    lineHeight: 25,
+  },
+  lastAddedYear: {
+    fontFamily: Fonts.regular,
+    fontSize: 13,
   },
 });

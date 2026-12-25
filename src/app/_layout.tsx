@@ -23,12 +23,14 @@ import {
   useAppTheme,
 } from '@/contexts/theme-context';
 
+import { getDatabase } from '@/database/database';
+
 /**
  * Configuración principal de navegación de ToyCollection.
  *
  * Define el navegador general de la aplicación y permite
  * acceder tanto a las pestañas principales como a las
- * pantallas secundarias, como Ajustes.
+ * pantallas secundarias.
  */
 function RootLayoutContent() {
   // Obtiene el tema seleccionado y su variante correspondiente.
@@ -42,6 +44,13 @@ function RootLayoutContent() {
     Rubik_600SemiBold,
     Rubik_700Bold,
   });
+
+  // Inicializa la base de datos local.
+  useEffect(() => {
+    getDatabase().catch((error) => {
+      console.error('Error al inicializar SQLite:', error);
+    });
+  }, []);
 
   // Oculta la pantalla de inicio nativa cuando las fuentes estén disponibles.
   useEffect(() => {
@@ -63,6 +72,12 @@ function RootLayoutContent() {
       <Stack screenOptions={{ headerShown: false }}>
         {/* Grupo que contiene las tres pestañas principales */}
         <Stack.Screen name="(tabs)" />
+
+        {/* Pantalla para verificar modelos */}
+        <Stack.Screen name="verify" />
+
+        {/* Pantalla para agregar vehículos */}
+        <Stack.Screen name="add-car" />
       </Stack>
 
       {/* Animación de entrada de la aplicación */}

@@ -20,11 +20,10 @@ import { useAppTheme } from '@/contexts/theme-context';
  * - Verificar si un modelo ya pertenece a la colección.
  * - Agregar un carro nuevo al inventario.
  *
- * La cámara y las funciones de escaneo se implementarán
- * posteriormente.
+ * Cada modalidad abre su propia pantalla.
  */
 export default function ScannerScreen() {
-  // Permite navegar hacia la pantalla de Ajustes.
+  // Permite navegar entre las pantallas de la aplicación.
   const router = useRouter();
 
   // Obtiene los colores del tema seleccionado en Ajustes.
@@ -119,14 +118,18 @@ export default function ScannerScreen() {
         <View style={styles.options}>
 
           {/* Modalidad para verificar un modelo */}
-          <View
-            style={[
+          <Pressable
+            onPress={() => router.push('/verify')}
+            style={({ pressed }) => [
               styles.optionCard,
               {
                 backgroundColor: colors.backgroundElement,
                 borderColor: colors.iconSecondary,
               },
+              pressed && styles.pressed,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Verificar si un carro ya pertenece a mi colección"
           >
             <View style={styles.optionContent}>
 
@@ -206,17 +209,21 @@ export default function ScannerScreen() {
                 accessibilityLabel="Automóvil deportivo para verificar"
               />
             </View>
-          </View>
+          </Pressable>
 
           {/* Modalidad para agregar un carro */}
-          <View
-            style={[
+          <Pressable
+            onPress={() => router.push('/add-car')}
+            style={({ pressed }) => [
               styles.optionCard,
               {
                 backgroundColor: colors.backgroundElement,
                 borderColor: colors.iconSecondary,
               },
+              pressed && styles.pressed,
             ]}
+            accessibilityRole="button"
+            accessibilityLabel="Agregar un carro nuevo a mi colección"
           >
             <View style={styles.optionContent}>
 
@@ -296,7 +303,7 @@ export default function ScannerScreen() {
                 accessibilityLabel="Automóvil deportivo con banderas de carreras"
               />
             </View>
-          </View>
+          </Pressable>
         </View>
       </ScrollView>
     </SafeAreaView>
