@@ -8,8 +8,9 @@
     "icon": "./assets/images/icon.png",
     "scheme": "toycollection",
     "userInterfaceStyle": "automatic",
-    "platforms": ["android"],
-
+    "platforms": [
+      "android"
+    ],
     // Configuración exclusiva para Android.
     "android": {
       "adaptiveIcon": {
@@ -18,16 +19,15 @@
       },
       "predictiveBackGestureEnabled": false
     },
-
     // Extensiones y módulos utilizados por la aplicación.
     "plugins": [
       "expo-router",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#171A21",
+          "image": "./assets/images/icon.png",
+          "imageWidth": 250
         }
       ],
       "expo-font",
@@ -48,7 +48,6 @@
         }
       ]
     ],
-
     // Funcionalidades experimentales de Expo.
     "experiments": {
       "typedRoutes": true,
