@@ -1,6 +1,6 @@
-import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import { useEffect, useState } from 'react';
 import {
@@ -17,14 +17,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Fonts, Spacing } from '@/constants/theme';
 import { useAppTheme } from '@/contexts/theme-context';
+import { addBrand, getBrands } from '@/database/brand-queries';
 import { addCar } from '@/database/car-queries';
-import { getBrands } from '@/database/brand-queries';
 
 // Información que podemos recibir del catálogo UPCitemdb.
 type CatalogItem = {
   title?: string;
   brand?: string;
-  description?: string;
   images?: string[];
 };
 
@@ -34,6 +33,30 @@ type CatalogResponse = {
   total?: number;
   items?: CatalogItem[];
 };
+
+// Limpia expresiones comerciales sin eliminar términos propios del modelo.
+function cleanCarName(name: string, brandName: string): string {
+  let cleanedName = name.trim();
+
+  if (brandName) {
+    const escapedBrand = brandName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    cleanedName = cleanedName.replace(
+      new RegExp(`^${escapedBrand}\\s*[-–—:]?\\s*`, 'i'),
+      ''
+    );
+  }
+
+  cleanedName = cleanedName
+    .replace(/\b\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?\s*scale\b/gi, ' ')
+    .replace(/\bdie[-\s]?cast\s+toy\s+car\b/gi, ' ')
+    .replace(/\b(?:replicas?|items?\s+may\s+not\s+be\s+pictured|styles?\s*(?:&|and)\s*colors?\s*may\s*vary|items?\s*may\s*vary|item\s*may\s*vary)\b/gi, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—:,]+|[\s\-–—:,]+$/g, '')
+    .trim();
+
+  return cleanedName || name.trim();
+}
 
 /**
  * Pantalla para agregar un vehículo a la colección.
@@ -56,11 +79,11 @@ export default function AddCarScreen() {
   // Estados relacionados con las marcas disponibles en SQLite.
   const [brands, setBrands] = useState<Awaited<ReturnType<typeof getBrands>>>([]);
   const [selectedBrandId, setSelectedBrandId] = useState<number | null>(null);
+  const [brandSearch, setBrandSearch] = useState('');
+  const [isAddingBrand, setIsAddingBrand] = useState(false);
 
-  // Estados de los datos del vehículo.
+  // Estado del nombre del modelo.
   const [name, setName] = useState('');
-  const [year, setYear] = useState('');
-  const [description, setDescription] = useState('');
 
   // Estados relacionados con las fotografías.
   const [imageUri, setImageUri] = useState<string | null>(null);
@@ -146,9 +169,10 @@ export default function AddCarScreen() {
         return;
       }
 
-      // Completar únicamente los datos que devuelve el catálogo.
-      setName(item.title ?? '');
-      setDescription(item.description ?? '');
+      // Completar el nombre del modelo sin información comercial innecesaria.
+      setName(cleanCarName(item.title ?? '', item.brand ?? ''));
+      setSelectedBrandId(null);
+      setBrandSearch(item.brand ?? '');
 
       // Buscar si la marca encontrada ya existe en SQLite.
       if (item.brand) {
@@ -160,6 +184,7 @@ export default function AddCarScreen() {
 
         if (matchingBrand) {
           setSelectedBrandId(matchingBrand.id);
+          setBrandSearch(matchingBrand.name);
         }
       }
 
@@ -214,9 +239,7 @@ export default function AddCarScreen() {
     setManualMode(false);
 
     setName('');
-    setYear('');
-    setDescription('');
-
+    setBrandSearch('');
     setSelectedBrandId(null);
     setImageUri(null);
     setCatalogImageUri(null);
@@ -236,7 +259,7 @@ export default function AddCarScreen() {
 
       const result = await ImagePicker.launchImageLibraryAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: false,
         aspect: [4, 3],
         quality: 0.8,
       });
@@ -258,7 +281,7 @@ export default function AddCarScreen() {
 
       const result = await ImagePicker.launchCameraAsync({
         mediaTypes: ['images'],
-        allowsEditing: true,
+        allowsEditing: false,
         aspect: [4, 3],
         quality: 0.8,
       });
@@ -268,6 +291,47 @@ export default function AddCarScreen() {
       }
     } catch {
       setSaveError('No se pudo tomar la fotografía.');
+    }
+  }
+
+  /**
+   * Registra una marca nueva y la selecciona automáticamente.
+   */
+  async function handleAddBrand() {
+    const normalizedName = brandSearch.trim();
+
+    if (!normalizedName) {
+      setSaveError('Escribe el nombre de la marca.');
+      return;
+    }
+
+    const existingBrand = brands.find(
+      (brand) => brand.name.trim().toLowerCase() === normalizedName.toLowerCase()
+    );
+
+    if (existingBrand) {
+      setSelectedBrandId(existingBrand.id);
+      setBrandSearch(existingBrand.name);
+      setSaveError(null);
+      return;
+    }
+
+    try {
+      setIsAddingBrand(true);
+      setSaveError(null);
+
+      const brandId = await addBrand(normalizedName);
+      const updatedBrands = await getBrands();
+
+      setBrands(updatedBrands);
+      setSelectedBrandId(brandId);
+      setBrandSearch(normalizedName);
+    } catch (error) {
+      setSaveError(
+        error instanceof Error ? error.message : 'No se pudo agregar la marca.'
+      );
+    } finally {
+      setIsAddingBrand(false);
     }
   }
 
@@ -292,21 +356,6 @@ export default function AddCarScreen() {
       return;
     }
 
-    // Validar el año solamente si el usuario introdujo uno.
-    const parsedYear = year.trim() ? Number(year) : null;
-
-    if (
-      parsedYear !== null &&
-      (
-        !Number.isInteger(parsedYear) ||
-        parsedYear < 1886 ||
-        parsedYear > new Date().getFullYear() + 1
-      )
-    ) {
-      setSaveError('Introduce un año de fabricación válido.');
-      return;
-    }
-
     try {
       setIsSaving(true);
 
@@ -315,8 +364,6 @@ export default function AddCarScreen() {
         barcode: scannedCode,
         name: name.trim(),
         brandId: selectedBrandId,
-        year: parsedYear,
-        description: description.trim() || null,
         imageUri,
         quantity: 1,
       });
@@ -524,80 +571,87 @@ export default function AddCarScreen() {
                 ]}
               />
 
-              {/* Selección de una marca existente */}
+              {/* Selección o registro de una marca */}
               <Text style={[styles.label, { color: colors.text }]}>
                 Marca *
               </Text>
 
+              <TextInput
+                value={brandSearch}
+                onChangeText={(value) => {
+                  setBrandSearch(value);
+                  setSelectedBrandId(null);
+                }}
+                placeholder="Buscar o escribir una marca"
+                placeholderTextColor={colors.textSecondary}
+                autoCapitalize="words"
+                style={[
+                  styles.input,
+                  { color: colors.text, backgroundColor: colors.background },
+                ]}
+              />
+
               <View style={styles.brandList}>
-                {brands.map((brand) => (
-                  <Pressable
-                    key={brand.id}
-                    onPress={() => setSelectedBrandId(brand.id)}
-                    style={[
-                      styles.brandOption,
-                      {
-                        backgroundColor:
-                          selectedBrandId === brand.id
-                            ? colors.backgroundSelected
-                            : colors.background,
-                      },
-                    ]}
-                  >
-                    <Text
+                {brands
+                  .filter((brand) =>
+                    brand.name.toLowerCase().includes(brandSearch.trim().toLowerCase())
+                  )
+                  .map((brand) => (
+                    <Pressable
+                      key={brand.id}
+                      onPress={() => {
+                        setSelectedBrandId(brand.id);
+                        setBrandSearch(brand.name);
+                        setSaveError(null);
+                      }}
                       style={[
-                        styles.brandText,
+                        styles.brandOption,
                         {
-                          color:
+                          backgroundColor:
                             selectedBrandId === brand.id
-                              ? colors.textAccent
-                              : colors.text,
+                              ? colors.backgroundSelected
+                              : colors.background,
                         },
                       ]}
                     >
-                      {brand.name}
-                    </Text>
-                  </Pressable>
-                ))}
+                      <Text
+                        style={[
+                          styles.brandText,
+                          {
+                            color:
+                              selectedBrandId === brand.id
+                                ? colors.textAccent
+                                : colors.text,
+                          },
+                        ]}
+                      >
+                        {brand.name}
+                      </Text>
+                    </Pressable>
+                  ))}
               </View>
 
-              {/* Año de fabricación */}
-              <Text style={[styles.label, { color: colors.text }]}>
-                Año de fabricación
-              </Text>
-
-              <TextInput
-                value={year}
-                onChangeText={setYear}
-                placeholder="Ej. 2024"
-                placeholderTextColor={colors.textSecondary}
-                keyboardType="number-pad"
-                maxLength={4}
-                style={[
-                  styles.input,
-                  { color: colors.text, backgroundColor: colors.background },
-                ]}
-              />
-
-              {/* Descripción del modelo */}
-              <Text style={[styles.label, { color: colors.text }]}>
-                Descripción
-              </Text>
-
-              <TextInput
-                value={description}
-                onChangeText={setDescription}
-                placeholder="Descripción del modelo..."
-                placeholderTextColor={colors.textSecondary}
-                multiline
-                numberOfLines={4}
-                textAlignVertical="top"
-                style={[
-                  styles.input,
-                  styles.descriptionInput,
-                  { color: colors.text, backgroundColor: colors.background },
-                ]}
-              />
+              {brandSearch.trim() && !brands.some(
+                (brand) => brand.name.trim().toLowerCase() === brandSearch.trim().toLowerCase()
+              ) && (
+                <Pressable
+                  onPress={handleAddBrand}
+                  disabled={isAddingBrand}
+                  style={({ pressed }) => [
+                    styles.addBrandButton,
+                    { backgroundColor: colors.backgroundSelected },
+                    pressed && styles.pressed,
+                  ]}
+                >
+                  {isAddingBrand ? (
+                    <ActivityIndicator color={colors.textAccent} />
+                  ) : (
+                    <Text style={[styles.actionButtonText, { color: colors.textAccent }]}>
+                      + Agregar marca “{brandSearch.trim()}”
+                    </Text>
+                  )}
+                </Pressable>
+              )}
             </View>
 
             {/* Fotografía del vehículo */}
@@ -616,7 +670,7 @@ export default function AddCarScreen() {
                 <Image
                   source={{ uri: imageUri }}
                   style={styles.photoPreview}
-                  resizeMode="cover"
+                  resizeMode="contain"
                 />
               ) : catalogImageUri ? (
                 <>
@@ -624,7 +678,7 @@ export default function AddCarScreen() {
                   <Image
                     source={{ uri: catalogImageUri }}
                     style={styles.photoPreview}
-                    resizeMode="cover"
+                    resizeMode="contain"
                   />
 
                   <Text style={[styles.statusText, { color: colors.textSecondary }]}>
@@ -877,13 +931,17 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.regular,
     fontSize: 15,
   },
-  descriptionInput: {
-    minHeight: 100,
-  },
   brandList: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: Spacing.two,
+  },
+  addBrandButton: {
+    minHeight: 46,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: Spacing.three,
   },
   brandOption: {
     borderRadius: 12,
@@ -896,8 +954,9 @@ const styles = StyleSheet.create({
   },
   photoPreview: {
     width: '100%',
-    height: 220,
+    height: 260,
     borderRadius: 16,
+    backgroundColor: '#FFFFFF',
   },
   photoPlaceholder: {
     minHeight: 150,

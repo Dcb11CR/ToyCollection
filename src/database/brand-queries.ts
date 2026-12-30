@@ -27,6 +27,19 @@ export async function addBrand(name: string): Promise<number> {
     throw new Error('El nombre de la marca es obligatorio.');
   }
 
+  // Evitar registrar marcas duplicadas por diferencias de mayúsculas
+  // o espacios al principio y al final del nombre.
+  const existingBrand = await database.getFirstAsync<Brand>(
+    `SELECT id, name
+     FROM brands
+     WHERE LOWER(TRIM(name)) = LOWER(?)`,
+    normalizedName
+  );
+
+  if (existingBrand) {
+    return existingBrand.id;
+  }
+
   const result = await database.runAsync(
     'INSERT INTO brands (name) VALUES (?)',
     normalizedName

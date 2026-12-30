@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -18,10 +18,63 @@ import { getBrands, type Brand } from '@/database/brand-queries';
 import { useCars } from '@/hooks/useCars';
 
 /**
+ * Limpia el nombre comercial del catálogo para mostrar
+ * únicamente el nombre identificativo del carrito.
+ *
+ * Esta función no modifica el nombre almacenado en SQLite.
+ */
+function cleanCarName(name: string, brandName: string): string {
+  let cleanedName = name.trim();
+
+  // Eliminar la marca si aparece al comienzo del nombre.
+  if (brandName && brandName !== 'Marca desconocida') {
+    const escapedBrand = brandName.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&'
+    );
+
+    cleanedName = cleanedName.replace(
+      new RegExp(`^${escapedBrand}\\s*[-–—:]?\\s*`, 'i'),
+      ''
+    );
+  }
+
+  // Eliminar aclaraciones comerciales entre paréntesis.
+  cleanedName = cleanedName.replace(/\([^)]*\)/g, ' ');
+
+  // Eliminar escalas comerciales como 1:64 Scale.
+  cleanedName = cleanedName.replace(
+    /\b\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?\s*scale\b/gi,
+    ' '
+  );
+
+  // Eliminar descripciones genéricas del producto.
+  cleanedName = cleanedName.replace(
+    /\bdie[-\s]?cast\s+toy\s+car\b/gi,
+    ' '
+  );
+
+  // Eliminar expresiones comerciales que no identifican el modelo.
+  cleanedName = cleanedName.replace(
+/\b(?:replicas?|items?\s+may\s+not\s+be\s+pictured|styles?\s*(?:&|and)\s*colors?\s*may\s*vary|items?\s*may\s*vary|item\s*may\s*vary)\b/gi,
+    ' '
+  );
+
+  // Normalizar espacios y eliminar separadores sobrantes.
+  cleanedName = cleanedName
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—:,]+|[\s\-–—:,]+$/g, '')
+    .trim();
+
+  // Si la limpieza elimina todo el contenido, conservar el original.
+  return cleanedName || name.trim();
+}
+
+/**
  * Pantalla de inventario de Coleccionador de Carros.
  *
- * Muestra los modelos registrados en SQLite o el estado vacío
- * cuando el usuario todavía no ha agregado ningún carro.
+ * Muestra los modelos registrados en SQLite agrupados por marca
+ * y ordenados alfabéticamente.
  */
 export default function CollectionScreen() {
   // Permite navegar hacia la pantalla de Ajustes.
@@ -95,6 +148,34 @@ export default function CollectionScreen() {
     return brands.find((brand) => brand.id === brandId)?.name
       ?? 'Marca desconocida';
   };
+  // #endregion
+
+  // #region Agrupar y ordenar modelos
+  const groupedCars = useMemo(() => {
+    // Obtener los identificadores de las marcas presentes
+    // en los modelos registrados.
+    const brandIds = [...new Set(cars.map((car) => car.brandId))];
+
+    // Agrupar los modelos correspondientes a cada marca.
+    return brandIds
+      .map((brandId) => ({
+        brandId,
+        brandName: getBrandName(brandId),
+        cars: cars
+          .filter((car) => car.brandId === brandId)
+          .sort((a, b) =>
+            a.name.localeCompare(b.name, 'es', {
+              sensitivity: 'base',
+            })
+          ),
+      }))
+      // Ordenar las marcas alfabéticamente.
+      .sort((a, b) =>
+        a.brandName.localeCompare(b.brandName, 'es', {
+          sensitivity: 'base',
+        })
+      );
+  }, [cars, brands]);
   // #endregion
 
   // #region Renderizado de la pantalla
@@ -249,106 +330,125 @@ export default function CollectionScreen() {
               </View>
             )}
 
-          {/* Lista de modelos registrados */}
+          {/* Lista de modelos agrupados por marca */}
           {!isLoading &&
             !isLoadingBrands &&
             !error &&
             !brandsError &&
             cars.length > 0 && (
               <View style={styles.carsContainer}>
-                {cars.map((car) => (
+                {groupedCars.map((group) => (
                   <View
-                    key={car.id}
-                    style={[
-                      styles.carCard,
-                      { backgroundColor: colors.backgroundElement },
-                    ]}
+                    key={group.brandId}
+                    style={styles.brandGroup}
                   >
-                    {/* Fotografía del modelo */}
-                    <View
+                    {/* Nombre de la marca */}
+                    <Text
                       style={[
-                        styles.carImageContainer,
-                        { backgroundColor: colors.background },
+                        styles.brandTitle,
+                        { color: colors.textAccent },
                       ]}
                     >
-                      {car.imageUri ? (
-                        <Image
-                          source={{ uri: car.imageUri }}
-                          style={styles.carImage}
-                          resizeMode="contain"
-                          accessibilityLabel={`Fotografía de ${car.name}`}
-                        />
-                      ) : (
-                        <SymbolView
-                          name={{
-                            ios: 'car.side',
-                            android: 'directions_car',
-                            web: 'directions_car',
-                          }}
-                          tintColor={colors.textSecondary}
-                          size={42}
-                        />
-                      )}
-                    </View>
+                      {group.brandName}
+                    </Text>
 
-                    {/* Información del modelo */}
-                    <View style={styles.carInfo}>
-                      <Text
-                        style={[
-                          styles.carName,
-                          { color: colors.text },
-                        ]}
-                        numberOfLines={2}
-                      >
-                        {car.name}
-                      </Text>
-
-                      <Text
-                        style={[
-                          styles.carBrand,
-                          { color: colors.textAccent },
-                        ]}
-                        numberOfLines={1}
-                      >
-                        {getBrandName(car.brandId)}
-                      </Text>
-
-                      {car.year !== null && (
-                        <Text
+                    {/* Modelos pertenecientes a la marca */}
+                    <View style={styles.brandCarsContainer}>
+                      {group.cars.map((car) => (
+                        <View
+                          key={car.id}
                           style={[
-                            styles.carYear,
-                            { color: colors.textSecondary },
+                            styles.carCard,
+                            { backgroundColor: colors.backgroundElement },
                           ]}
                         >
-                          Año {car.year}
-                        </Text>
-                      )}
-                    </View>
+                          {/* Fotografía del modelo */}
+                          <View
+                            style={[
+                              styles.carImageContainer,
+                              { backgroundColor: colors.background },
+                            ]}
+                          >
+                            {car.imageUri ? (
+                              <Image
+                                source={{ uri: car.imageUri }}
+                                style={styles.carImage}
+                                resizeMode="contain"
+                                accessibilityLabel={`Fotografía de ${car.name}`}
+                              />
+                            ) : (
+                              <SymbolView
+                                name={{
+                                  ios: 'car.side',
+                                  android: 'directions_car',
+                                  web: 'directions_car',
+                                }}
+                                tintColor={colors.textSecondary}
+                                size={42}
+                              />
+                            )}
+                          </View>
 
-                    {/* Cantidad de unidades del modelo */}
-                    <View
-                      style={[
-                        styles.quantityBadge,
-                        { backgroundColor: colors.background },
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.quantityValue,
-                          { color: colors.textAccent },
-                        ]}
-                      >
-                        {car.quantity}
-                      </Text>
+                          {/* Información del modelo */}
+                          <View style={styles.carInfo}>
+                            <Text
+                              style={[
+                                styles.carName,
+                                { color: colors.text },
+                              ]}
+                            >
+                              {cleanCarName(car.name, group.brandName)}
+                            </Text>
 
-                      <Text
-                        style={[
-                          styles.quantityLabel,
-                          { color: colors.textSecondary },
-                        ]}
-                      >
-                        {car.quantity === 1 ? 'Unidad' : 'Unidades'}
-                      </Text>
+                            <Text
+                              style={[
+                                styles.carBrand,
+                                { color: colors.textAccent },
+                              ]}
+                              numberOfLines={1}
+                            >
+                              {group.brandName}
+                            </Text>
+
+                            {car.year !== null && (
+                              <Text
+                                style={[
+                                  styles.carYear,
+                                  { color: colors.textSecondary },
+                                ]}
+                              >
+                                Año {car.year}
+                              </Text>
+                            )}
+                          </View>
+
+                          {/* Cantidad de unidades del modelo */}
+                          <View
+                            style={[
+                              styles.quantityBadge,
+                              { backgroundColor: colors.background },
+                            ]}
+                          >
+                            <Text
+                              style={[
+                                styles.quantityValue,
+                                { color: colors.textAccent },
+                              ]}
+                            >
+                              {car.quantity}
+                            </Text>
+
+                            <Text
+                              style={[
+                                styles.quantityLabel,
+                                { color: colors.textSecondary },
+                              ]}
+                            >
+                              {car.quantity === 1 ? 'Unidad' : 'Unidades'}
+                            </Text>
+                          </View>
+                        </View>
+                      ))}
                     </View>
                   </View>
                 ))}
@@ -457,6 +557,16 @@ const styles = StyleSheet.create({
   },
   carsContainer: {
     marginTop: Spacing.five,
+    gap: Spacing.four,
+  },
+  brandGroup: {
+    gap: Spacing.two,
+  },
+  brandTitle: {
+    fontFamily: Fonts.display,
+    fontSize: 22,
+  },
+  brandCarsContainer: {
     gap: Spacing.three,
   },
   carCard: {
@@ -481,12 +591,14 @@ const styles = StyleSheet.create({
   },
   carInfo: {
     flex: 1,
+    flexShrink: 1,
     gap: Spacing.one,
   },
   carName: {
     fontFamily: Fonts.bold,
     fontSize: 16,
     lineHeight: 22,
+    flexShrink: 1,
   },
   carBrand: {
     fontFamily: Fonts.medium,

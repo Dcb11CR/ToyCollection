@@ -17,13 +17,18 @@ import {
   Rubik_700Bold,
 } from '@expo-google-fonts/rubik';
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import {
   ThemeProvider as AppThemeProvider,
   useAppTheme,
 } from '@/contexts/theme-context';
 
 import { getDatabase } from '@/database/database';
+
+// Mantiene visible el splash nativo mientras se prepara la aplicación.
+SplashScreen.preventAutoHideAsync();
+
+// Duración de la pantalla de inicio.
+const SPLASH_DURATION = 3500;
 
 /**
  * Configuración principal de navegación de ToyCollection.
@@ -52,11 +57,17 @@ function RootLayoutContent() {
     });
   }, []);
 
-  // Oculta la pantalla de inicio nativa cuando las fuentes estén disponibles.
+  // Mantiene el splash nativo visible durante 3500 ms.
   useEffect(() => {
-    if (fontsLoaded) {
-      SplashScreen.hideAsync();
+    if (!fontsLoaded) {
+      return;
     }
+
+    const timer = setTimeout(() => {
+      SplashScreen.hideAsync();
+    }, SPLASH_DURATION);
+
+    return () => clearTimeout(timer);
   }, [fontsLoaded]);
 
   // Evita mostrar la interfaz antes de cargar las tipografías.
@@ -79,9 +90,6 @@ function RootLayoutContent() {
         {/* Pantalla para agregar vehículos */}
         <Stack.Screen name="add-car" />
       </Stack>
-
-      {/* Animación de entrada de la aplicación */}
-      <AnimatedSplashOverlay />
     </NavigationThemeProvider>
   );
 }

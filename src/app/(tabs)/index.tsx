@@ -1,7 +1,7 @@
-import { useMemo } from 'react';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SymbolView } from 'expo-symbols';
 import type { ComponentProps } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -16,7 +16,62 @@ import {
   Spacing,
 } from '@/constants/theme';
 import { useAppTheme } from '@/contexts/theme-context';
+import { getBrands, type Brand } from '@/database/brand-queries';
 import { useCars } from '@/hooks/useCars';
+
+/**
+ * Limpia el nombre del modelo para mostrarlo en pantalla.
+ *
+ * Elimina información comercial innecesaria sin modificar
+ * el nombre original almacenado en SQLite.
+ */
+function cleanCarName(name: string, brandName: string): string {
+  let cleanedName = name.trim();
+
+  // Eliminar la marca si aparece al comienzo del nombre.
+  if (brandName && brandName !== 'Marca desconocida') {
+    const escapedBrand = brandName.replace(
+      /[.*+?^${}()|[\]\\]/g,
+      '\\$&'
+    );
+
+    cleanedName = cleanedName.replace(
+      new RegExp(`^${escapedBrand}\\s*[-–—:]?\\s*`, 'i'),
+      ''
+    );
+  }
+
+  // Eliminar aclaraciones comerciales entre paréntesis.
+  cleanedName = cleanedName.replace(/\([^)]*\)/g, ' ');
+
+  // Eliminar escalas comerciales como 1:64 Scale.
+  cleanedName = cleanedName.replace(
+    /\b\d+(?:\.\d+)?\s*:\s*\d+(?:\.\d+)?\s*scale\b/gi,
+    ' '
+  );
+
+  // Eliminar descripciones genéricas del producto.
+  cleanedName = cleanedName.replace(
+    /\bdie[-\s]?cast\s+toy\s+car\b/gi,
+    ' '
+  );
+
+  // Eliminar expresiones comerciales que no identifican el modelo.
+  // Se conserva "Assortment" porque forma parte del nombre.
+  cleanedName = cleanedName.replace(
+    /\b(?:replicas?|items?\s+may\s+not\s+be\s+pictured|styles?\s*(?:&|and)\s*colors?\s*may\s*vary|items?\s*may\s*vary|item\s*may\s*vary)\b/gi,
+    ' '
+  );
+
+  // Normalizar espacios y eliminar separadores sobrantes.
+  cleanedName = cleanedName
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s\-–—:,]+|[\s\-–—:,]+$/g, '')
+    .trim();
+
+  // Si la limpieza elimina todo el contenido, conservar el original.
+  return cleanedName || name.trim();
+}
 
 /**
  * Pantalla principal de ToyCollection.
@@ -31,7 +86,57 @@ export default function HomeScreen() {
   const { colors } = useAppTheme();
 
   // Obtiene los modelos registrados en SQLite.
-  const { cars, isLoading } = useCars();
+  const {
+    cars,
+    isLoading,
+    refreshCars,
+  } = useCars();
+
+  // Almacena las marcas registradas en SQLite.
+  const [brands, setBrands] = useState<Brand[]>([]);
+
+  // #region Actualizar colección al entrar en la pantalla
+
+  // Consulta nuevamente los modelos y las marcas al regresar a Inicio.
+  useFocusEffect(
+    useCallback(() => {
+      let isActive = true;
+
+      // Actualizar los modelos registrados.
+      refreshCars().catch(() => {});
+
+      // Consultar las marcas registradas.
+      const loadBrands = async () => {
+        try {
+          const result = await getBrands();
+
+          if (isActive) {
+            setBrands(result);
+          }
+        } catch {
+          // Si ocurre un error, se conserva la información disponible.
+        }
+      };
+
+      loadBrands();
+
+      return () => {
+        isActive = false;
+      };
+    }, [refreshCars])
+  );
+
+  // #endregion
+
+  // #region Relacionar modelos con sus marcas
+
+  // Obtiene el nombre de una marca a partir de su identificador.
+  const getBrandName = (brandId: number): string => {
+    return brands.find((brand) => brand.id === brandId)?.name
+      ?? 'Marca desconocida';
+  };
+
+  // #endregion
 
   // #region Estadísticas de la colección
 
@@ -286,7 +391,10 @@ export default function HomeScreen() {
                 style={[styles.lastAddedName, { color: colors.text }]}
                 numberOfLines={2}
               >
-                {lastAddedCar.name}
+                {cleanCarName(
+                  lastAddedCar.name,
+                  getBrandName(lastAddedCar.brandId)
+                )}
               </Text>
 
               {lastAddedCar.year !== null && (

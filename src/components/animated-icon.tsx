@@ -4,7 +4,7 @@ import { Dimensions, StyleSheet, View } from 'react-native';
 import { Easing, Keyframe } from 'react-native-reanimated';
 
 const INITIAL_SCALE_FACTOR = Dimensions.get('screen').height / 90;
-const DURATION = 5000;
+const DURATION = 3500;
 
 export function AnimatedSplashOverlay() {
   const [visible, setVisible] = useState(true);
